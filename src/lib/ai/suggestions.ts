@@ -1,18 +1,27 @@
 /**
- * AI-powered resume suggestions using OpenAI API.
+ * AI-powered resume suggestions using Groq API (OpenAI-compatible).
  * Falls back to rule-based suggestions when API key is unavailable.
  */
 
 import OpenAI from "openai";
-import type { AISuggestion } from "@/lib/types/analysis";
+import type { AISuggestion, JDMatchAnalysis, QualityAnalysis } from "@/lib/types/analysis";
 import type { ParsedResume } from "@/lib/types/resume";
-import type { QualityAnalysis } from "@/lib/types/analysis";
-import type { JDMatchAnalysis } from "@/lib/types/analysis";
 
-function getOpenAIClient(): OpenAI | null {
-  const apiKey = process.env.OPENAI_API_KEY;
+const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
+const DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile";
+
+function getGroqClient(): OpenAI | null {
+  const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) return null;
-  return new OpenAI({ apiKey });
+
+  return new OpenAI({
+    apiKey,
+    baseURL: GROQ_BASE_URL,
+  });
+}
+
+function getGroqModel(): string {
+  return process.env.GROQ_MODEL?.trim() || DEFAULT_GROQ_MODEL;
 }
 
 /** Generate rule-based fallback suggestions without AI */
@@ -23,7 +32,6 @@ function generateFallbackSuggestions(
 ): AISuggestion[] {
   const suggestions: AISuggestion[] = [];
 
-  // Suggest rewrites for weak bullets
   for (const weak of quality.weakBullets.slice(0, 3)) {
     suggestions.push({
       type: "bullet-rewrite",
@@ -33,7 +41,6 @@ function generateFallbackSuggestions(
     });
   }
 
-  // Suggest missing skills
   for (const skill of jdMatch.missingKeywords.slice(0, 5)) {
     suggestions.push({
       type: "skill",
@@ -42,7 +49,6 @@ function generateFallbackSuggestions(
     });
   }
 
-  // General improvements
   if (quality.quantifiedAchievements.length < 3) {
     suggestions.push({
       type: "improvement",
@@ -63,13 +69,22 @@ function generateFallbackSuggestions(
   return suggestions;
 }
 
-/** Generate AI-powered suggestions via OpenAI */
+function parseSuggestionsResponse(content: string): AISuggestion[] {
+  const parsed = JSON.parse(content) as
+    | AISuggestion[]
+    | { suggestions?: AISuggestion[]; items?: AISuggestion[] };
+
+  if (Array.isArray(parsed)) return parsed;
+  return parsed.suggestions || parsed.items || [];
+}
+
+/** Generate AI-powered suggestions via Groq */
 export async function generateAISuggestions(
   resume: ParsedResume,
   quality: QualityAnalysis,
   jdMatch: JDMatchAnalysis
 ): Promise<AISuggestion[]> {
-  const client = getOpenAIClient();
+  const client = getGroqClient();
 
   if (!client) {
     return generateFallbackSuggestions(resume, quality, jdMatch);
@@ -79,18 +94,19 @@ export async function generateAISuggestions(
     const prompt = `You are an expert resume coach and ATS specialist. Analyze this resume data and provide actionable suggestions.
 
 RESUME SUMMARY:
-- Skills: ${resume.skills.join(", ")}
+- Skills: ${resume.skills.join(", ") || "None detected"}
 - Experience entries: ${resume.experience.length}
-- Weak bullets: ${quality.weakBullets.map((b) => b.text).join(" | ")}
-- Missing JD keywords: ${jdMatch.missingKeywords.slice(0, 10).join(", ")}
+- Weak bullets: ${quality.weakBullets.map((b) => b.text).join(" | ") || "None detected"}
+- Missing JD keywords: ${jdMatch.missingKeywords.slice(0, 10).join(", ") || "None provided"}
 
-Provide 5-8 specific suggestions in JSON array format:
-[{"type": "bullet-rewrite"|"achievement"|"skill"|"improvement", "original": "optional original text", "suggestion": "specific actionable advice", "priority": "high"|"medium"|"low"}]
+Return a JSON object with a "suggestions" array containing 5-8 items.
+Each item must use this shape:
+{"type": "bullet-rewrite"|"achievement"|"skill"|"improvement", "original": "optional original text", "suggestion": "specific actionable advice", "priority": "high"|"medium"|"low"}
 
 Focus on: rewriting weak bullets with metrics, suggesting missing skills, and ATS improvements. Be specific and concise.`;
 
     const response = await client.chat.completions.create({
-      model: "gpt-4o-mini",
+      model: getGroqModel(),
       messages: [{ role: "user", content: prompt }],
       temperature: 0.7,
       max_tokens: 1500,
@@ -102,10 +118,7 @@ Focus on: rewriting weak bullets with metrics, suggesting missing skills, and AT
       return generateFallbackSuggestions(resume, quality, jdMatch);
     }
 
-    const parsed = JSON.parse(content);
-    const suggestions: AISuggestion[] = Array.isArray(parsed)
-      ? parsed
-      : parsed.suggestions || parsed.items || [];
+    const suggestions = parseSuggestionsResponse(content);
 
     if (suggestions.length === 0) {
       return generateFallbackSuggestions(resume, quality, jdMatch);
@@ -113,7 +126,7 @@ Focus on: rewriting weak bullets with metrics, suggesting missing skills, and AT
 
     return suggestions.slice(0, 10);
   } catch (error) {
-    console.error("OpenAI API error:", error);
+    console.error("Groq API error:", error);
     return generateFallbackSuggestions(resume, quality, jdMatch);
   }
 }

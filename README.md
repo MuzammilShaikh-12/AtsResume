@@ -1,6 +1,6 @@
 # ResumeCheck — ATS Resume Analyzer
 
-A modern ATS (Applicant Tracking System) resume checker built with Next.js 15, TypeScript, TailwindCSS, shadcn/ui, and OpenAI.
+A modern ATS (Applicant Tracking System) resume checker built with Next.js 15, TypeScript, TailwindCSS, shadcn/ui, and Groq AI.
 
 ## Features
 
@@ -8,7 +8,7 @@ A modern ATS (Applicant Tracking System) resume checker built with Next.js 15, T
 - **ATS Compatibility Analysis** — Detect tables, multi-column layouts, images, icons, non-standard headings, and formatting issues
 - **Job Description Matching** — Keyword extraction, matched/missing keywords, and match percentage
 - **Resume Quality Analysis** — Action verbs, quantified achievements, measurable impact, weak bullet detection, readability scoring
-- **AI Suggestions** — OpenAI-powered bullet rewrites, skill suggestions, and improvement recommendations
+- **AI Suggestions** — Groq-powered bullet rewrites, skill suggestions, and improvement recommendations
 - **Scoring Engine** — ATS Parsing, Formatting, Content Quality, Readability, JD Match, and Overall scores
 - **Dashboard UI** — Circular score gauges, keyword charts, strengths/weaknesses, AI recommendations
 - **Export** — Download PDF and JSON analysis reports
@@ -29,13 +29,13 @@ npm install
 
 ### Environment Variables
 
-Copy the example env file and add your OpenAI API key:
+Copy the example env file and add your Groq API key:
 
 ```bash
 cp .env.example .env.local
 ```
 
-> AI suggestions work without an API key using rule-based fallbacks, but OpenAI provides significantly better recommendations.
+> AI suggestions work without an API key using rule-based fallbacks, but Groq provides significantly better recommendations.
 
 ### Development
 
@@ -72,7 +72,7 @@ src/
 │   └── ui/                       # shadcn/ui components
 └── lib/
     ├── analyzers/                # ATS, JD match, quality, scoring
-    ├── ai/                       # OpenAI suggestions
+    ├── ai/                       # Groq AI suggestions
     ├── export/                   # PDF report generator
     ├── parsers/                  # PDF/DOCX parsing
     ├── types/                    # TypeScript interfaces
@@ -86,7 +86,7 @@ src/
 - [TypeScript](https://www.typescriptlang.org/) — Type safety
 - [TailwindCSS 4](https://tailwindcss.com/) — Utility-first CSS
 - [shadcn/ui](https://ui.shadcn.com/) — UI component library
-- [OpenAI API](https://openai.com/) — AI-powered suggestions
+- [Groq API](https://groq.com/) — Fast AI-powered suggestions (OpenAI-compatible)
 - [pdf-parse](https://www.npmjs.com/package/pdf-parse) — PDF text extraction
 - [mammoth](https://www.npmjs.com/package/mammoth) — DOCX parsing
 - [Recharts](https://recharts.org/) — Keyword match charts
